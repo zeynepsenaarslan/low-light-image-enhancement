@@ -1,0 +1,2 @@
+dataset,image_count,gamma,mean_psnr,mean_ssim,mean_ciede2000,mean_processing_time_ms
+eval15,15,0.3,16.659798206616127,0.6416210452070411,15.802925237019856,7.390482197903718

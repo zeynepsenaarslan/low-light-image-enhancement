@@ -27,6 +27,7 @@ credentials.json
 *.ckpt
 *.onnx
 *.safetensors
+*.pkl
 *.tmp
 *.temp
 *.log
@@ -111,3 +112,25 @@ results/classical/final_comparison/plots/*
 !results/classical/final_comparison/plots/*.png
 results/classical/final_comparison/delta_e_maps/*
 !results/classical/final_comparison/delta_e_maps/*.png
+
+# Traditional ML: include source code, CSV/Markdown reports, and aggregate plots;
+# exclude fitted models, cache files, and bulk image outputs.
+!results/traditional_ml/
+results/traditional_ml/*
+!results/traditional_ml/*.csv
+!results/traditional_ml/*.md
+!results/traditional_ml/*/
+results/traditional_ml/*/*
+!results/traditional_ml/**/*.csv
+!results/traditional_ml/**/*.md
+!results/traditional_ml/**/plots/
+!results/traditional_ml/**/plots/*.png
+
+# Re-open nested metric/report/plot directories, then allow only text/tabular
+# research outputs and aggregate PNG figures.
+results/traditional_ml/**/*
+!results/traditional_ml/**/
+!results/traditional_ml/**/*.csv
+!results/traditional_ml/**/*.md
+!results/traditional_ml/**/plots/
+!results/traditional_ml/**/plots/*.png

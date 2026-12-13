@@ -4,7 +4,7 @@
 
 This repository studies low-light image enhancement on the LOL dataset. The completed classical track contains exploratory data analysis (EDA), Gamma Correction, LAB-luminance Histogram Equalization (HE), CLAHE parameter searches, error analysis, and a CIEDE2000-based final comparison. The repository is organized so a second contributor can add Zero-DCE, SCI, and RetinexNet experiments without changing the established validation split or evaluation conventions.
 
-All reported classical results below are from the fixed `our485` validation set of 97 image pairs unless explicitly marked as `eval15`. No machine-learning model is included yet.
+Classical results use the fixed 97-image validation split. Traditional ML results use the separate shared `ml-models` split of 450 training and 35 validation pairs. These validation protocols are intentionally documented separately. No result below should be interpreted as a test-set result unless explicitly marked `eval15`.
 
 ## Dataset
 
@@ -26,11 +26,13 @@ The shared split is fixed and must not be regenerated:
 
 | Split | Images | Source |
 |---|---:|---|
-| Training | 388 | `LOLdataset/our485` |
-| Validation | 97 | `LOLdataset/our485` |
+| Classical training | 388 | `LOLdataset/our485` |
+| Classical validation | 97 | `LOLdataset/our485` |
+| Traditional ML training | 450 | `LOLdataset/our485` |
+| Traditional ML validation | 35 | `LOLdataset/our485` |
 | Test | 15 | `LOLdataset/eval15` |
 
-The validation membership is recorded in [`validation_split.csv`](./results/classical/gamma/metrics/validation_split.csv). The `eval15` set is reserved for final testing and is not used for parameter optimization.
+The classical membership is recorded in [`validation_split.csv`](./results/classical/gamma/metrics/validation_split.csv). The traditional ML membership is recorded in [`ml_validation_split.csv`](./traditional_ml/data/ml_validation_split.csv). The two validation sets are not interchangeable. The `eval15` set is reserved for final testing and is not used for model fitting or parameter optimization.
 
 ## Project Structure
 
@@ -48,9 +50,18 @@ The validation membership is recorded in [`validation_split.csv`](./results/clas
 ├── eda.py
 ├── plot_eda.py
 ├── metrics.py
+├── traditional_ml/
+│   ├── data/ml_validation_split.csv
+│   ├── linear_regression.py
+│   ├── polynomial_regression.py
+│   ├── random_forest_regression.py
+│   ├── adaptive_gamma.py
+│   ├── classical_baselines.py
+│   └── final_comparison.py
 ├── results/
 │   ├── eda/
-│   └── classical/
+│   ├── classical/
+│   └── traditional_ml/
 ├── requirements.txt
 └── README.md
 ```
@@ -67,7 +78,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-PyTorch and other machine-learning dependencies are intentionally not listed yet.
+PyTorch and deep-learning dependencies are intentionally not listed in the root requirements. The traditional ML track uses scikit-learn and runs on CPU.
 
 ## Classical Image Enhancement Methods
 
@@ -90,6 +101,25 @@ The following table is read from [`classical_methods_comparison.csv`](./results/
 | CLAHE (30.0, 2x2) | 15.5585 | 0.4320 | 14.4053 | 1.26076 |
 
 Gamma Correction is the strongest classical method by validation PSNR and SSIM. HE has the lowest mean CIEDE2000, showing that structural/pixel metrics and perceptual color difference can rank methods differently. These are validation findings, not claims about unseen data.
+
+### Traditional ML validation results
+
+The table below is generated from [`final_comparison_metrics.csv`](./results/traditional_ml/final_comparison_metrics.csv) and uses the 35-image traditional ML validation set. Lower CIEDE2000 is better.
+
+| Method | PSNR (dB) | SSIM | CIEDE2000 | Processing time (ms) |
+|---|---:|---:|---:|---:|
+| Gamma Correction (0.3) | 16.7132 | 0.6145 | 15.2856 | 6.8654 |
+| Histogram Equalization | 15.3970 | 0.4327 | 14.1931 | 1.7086 |
+| CLAHE (30.0, 2x2) | 15.6006 | 0.4286 | 14.7824 | 1.4907 |
+| Linear Regression | 16.9569 | 0.6570 | 13.0778 | 5.9709 |
+| Polynomial Regression (degree 2) | 18.1248 | 0.6709 | 12.2424 | 33.9621 |
+| Polynomial Regression (degree 3) | 18.2702 | 0.6749 | 12.1617 | 89.2498 |
+| Random Forest Regression | **18.3966** | 0.4820 | **11.5840** | 194.2190 |
+| Adaptive Gamma + Linear Regression | 17.7448 | 0.6190 | 13.0156 | 16.8535 |
+| Adaptive Gamma + Polynomial Regression | 17.3707 | 0.6162 | 13.4578 | 14.1960 |
+| Adaptive Gamma + Random Forest | 17.7691 | 0.6197 | 13.0766 | 35.8439 |
+
+Random Forest achieved the highest PSNR and lowest CIEDE2000, but its SSIM and CPU cost were less favorable. Polynomial regression gave the most balanced PSNR/SSIM among the direct pixel regressors. These are validation results only.
 
 The separate `eval15` Gamma test with the fixed `gamma=0.3` setting is reported in [`GAMMA_TEST_REPORT.md`](./results/classical/gamma/test/GAMMA_TEST_REPORT.md).
 
@@ -123,15 +153,19 @@ The output preserves the input shape and is `uint8` in `[0,255]`. The implementa
 
 The project partner can import `gamma_correction` as an optional preprocessing step before a model, after converting model tensors to the documented image format. A model experiment should use the existing validation split, keep `eval15` isolated until final testing, and report the same PSNR, SSIM, CIEDE2000, and transformation-time conventions. Hybrid Gamma-plus-model experiments should state whether Gamma is applied before the model, after the model, or in a learned pipeline.
 
+Traditional ML implementations are in [`traditional_ml/`](./traditional_ml/). Pixel regressors use normalized RGB plus Gaussian local brightness, with deterministic training-pixel sampling to control RAM. Adaptive Gamma models predict image-level Gamma values from brightness, dispersion, entropy, dark-pixel ratio, median, and first-percentile features. Pixel-regression metrics (MAE, MSE, RMSE, R²) and Gamma-label regression metrics are reported separately.
+
 Zero-DCE, SCI, and RetinexNet implementations are intentionally not included in the current classical-only requirements or workflow.
 
 ## Reproducibility
 
 1. Put the dataset in the local `LOLdataset/` path described above.
-2. Use the existing [`validation_split.csv`](./results/classical/gamma/metrics/validation_split.csv); do not create a new random split.
+2. Use the existing [`validation_split.csv`](./results/classical/gamma/metrics/validation_split.csv) for classical methods and [`ml_validation_split.csv`](./traditional_ml/data/ml_validation_split.csv) for traditional ML; do not create a new random split.
 3. Use the selected validation parameters documented in the relevant reports.
 4. Run scripts with the project `.venv` and verify that outputs are written only to the relevant `results/` subdirectory.
-5. Keep generated bulk images and datasets out of Git using [`.gitignore`](./.gitignore).
+5. Keep generated bulk images, fitted model files, caches, and datasets out of Git using [`.gitignore`](./.gitignore).
 6. Record new metrics and reports under `results/` without overwriting earlier experiments.
 
 The current repository preparation does not create a commit, push to GitHub, or create a remote repository.
+
+The 60 traditional ML plots are aggregate scientific figures generated from project experiments and do not embed the LOL source images; they are eligible for repository sharing. Bulk original/enhanced/ground-truth images and fitted model binaries remain local.

@@ -5,6 +5,8 @@ Writes per-image metrics (CSV) and enhanced images, which are reused later for e
 
 If the checkpoint was trained with --gamma, the same adaptive gamma (same fixed target,
 read from config.json next to the checkpoint) is applied to the test inputs automatically.
+If it was trained with --gamma_rf, the Random Forest saved next to the checkpoint
+(gamma_rf.joblib) predicts each test image's target from its LOW image only.
 
 --gamma_only: classical baseline without any network: output = adaptive gamma of the input,
 with the target computed from the TRAIN GT (same split as training). Test GT is only used
@@ -13,6 +15,7 @@ for the metrics.
 Examples:
     python evaluate.py --data_root data/LOL --ckpt runs/unet_l1/best.pt --out results/unet_l1
     python evaluate.py --data_root data/LOL --gamma_only --out results/gamma_only
+    python evaluate.py --data_root data/LOL --gamma_only --gamma_rf --out results/gamma_rf_only
 """
 import argparse
 import csv
@@ -39,32 +42,51 @@ def main():
     ap.add_argument("--val_count", type=int, default=35, help="(gamma_only) same split as training")
     ap.add_argument("--seed", type=int, default=42, help="(gamma_only) same split as training")
     ap.add_argument("--split_csv", default=None, help="(gamma_only) explicit split CSV")
+    ap.add_argument("--gamma_rf", action="store_true",
+                    help="(gamma_only) learned per-image target: RF fit on the train split")
     args = ap.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = None
     gamma_target = None
+    rf = None
+    if args.gamma_rf and not args.gamma_only:
+        raise SystemExit("--gamma_rf here is only for --gamma_only; a --gamma_rf checkpoint "
+                         "loads its Random Forest automatically")
     if args.gamma_only:
         pairs = list_pairs(os.path.join(args.data_root, "our485"))
         if args.split_csv:
             train_pairs, _ = split_from_csv(pairs, args.split_csv)
         else:
             train_pairs, _ = train_val_split(pairs, args.val_count, args.seed)
-        gamma_target = train_gt_mean(train_pairs)
+        if args.gamma_rf:
+            from gamma_rf import fit_rf_targets
+            _, rf, _ = fit_rf_targets(train_pairs, seed=args.seed)
+        else:
+            gamma_target = train_gt_mean(train_pairs)
     else:
         if not args.ckpt:
             raise SystemExit("--ckpt is required (or use --gamma_only)")
         cfg_path = os.path.join(os.path.dirname(args.ckpt), "config.json")
         if os.path.exists(cfg_path):
             with open(cfg_path) as f:
-                gamma_target = json.load(f).get("gamma_target")
+                cfg = json.load(f)
+            gamma_target = cfg.get("gamma_target")
+            if cfg.get("gamma_rf"):
+                import joblib
+                rf = joblib.load(os.path.join(os.path.dirname(args.ckpt), "gamma_rf.joblib"))
         model = UNet(base=args.base).to(device)
         model.load_state_dict(torch.load(args.ckpt, map_location=device))
         model.eval()
-    if gamma_target is not None:
+    test_pairs = list_pairs(os.path.join(args.data_root, args.split))
+    if rf is not None:
+        from gamma_rf import predict_targets
+        gamma_target = predict_targets(rf, test_pairs)  # from the low images only
+        print("adaptive gamma ON, per-image target predicted by Random Forest")
+    elif gamma_target is not None:
         print(f"adaptive gamma ON, target brightness (train GT mean) = {gamma_target:.4f}")
 
-    ds = LOLDataset(list_pairs(os.path.join(args.data_root, args.split)), gamma_target=gamma_target)
+    ds = LOLDataset(test_pairs, gamma_target=gamma_target)
     img_dir = os.path.join(args.out, "images")
     os.makedirs(img_dir, exist_ok=True)
 
@@ -79,7 +101,7 @@ def main():
             p, s, de = psnr(pred, gt), ssim(pred, gt), delta_e(pred, gt)
             rows.append((name, p, s, de))
             Image.fromarray((pred * 255).round().astype(np.uint8)).save(os.path.join(img_dir, name))
-            g = f"  gamma {ds.gammas[i]:.3f}" if ds.gammas else ""
+            g = f"  target {ds.targets[i]:.3f}  gamma {ds.gammas[i]:.3f}" if ds.gammas else ""
             print(f"{name:>12s}  PSNR {p:6.2f}  SSIM {s:.4f}  dE {de:6.2f}{g}")
 
     mp, ms, mde = (np.mean([r[k] for r in rows]) for k in (1, 2, 3))

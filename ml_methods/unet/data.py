@@ -67,7 +67,9 @@ class LOLDataset(Dataset):
     """Paired dataset. Images are cached in RAM (LOL is small).
 
     gamma_target: if given, every low image is gamma-corrected once, at full resolution,
-    with adaptive_gamma(low, gamma_target) before any cropping/augmentation.
+    with adaptive_gamma(low, target) before any cropping/augmentation.
+    Either one number (same target for all images) or a dict {image name: target}
+    (per-image learned target, see gamma_rf.py).
     """
 
     def __init__(self, pairs, crop_size=None, augment=False, gamma_target=None):
@@ -76,12 +78,18 @@ class LOLDataset(Dataset):
         self.augment = augment
         self.cache = [(load_rgb(l), load_rgb(h)) for l, h in pairs]
         self.gammas = None
+        self.targets = None
         if gamma_target is not None:
-            self.gammas = []
+            self.gammas, self.targets = [], []
             for i, (low, high) in enumerate(self.cache):
-                low, g = adaptive_gamma(low, gamma_target)
+                if isinstance(gamma_target, dict):
+                    t = gamma_target[os.path.basename(pairs[i][0])]
+                else:
+                    t = gamma_target
+                low, g = adaptive_gamma(low, t)
                 self.cache[i] = (low, high)
                 self.gammas.append(g)
+                self.targets.append(float(t))
 
     def __len__(self):
         return len(self.pairs)

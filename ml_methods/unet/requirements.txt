@@ -2,3 +2,9 @@ torch>=2.0
 numpy
 pillow
 scikit-image>=0.19
+# only for --gamma_rf and gamma_regression.py
+scikit-learn
+joblib
+matplotlib
+# optional: extra model in gamma_regression.py
+xgboost

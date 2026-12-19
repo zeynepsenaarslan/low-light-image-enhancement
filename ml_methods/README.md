@@ -151,3 +151,31 @@ results table above by about 0.0005.
   (69.4% of medium GT pixels stay dark).
 - Fixed gamma moves only 12.2% of bright GT pixels to the bright class.
 - In the supervised models, dark and bright are almost never confused (< 5%); errors are between neighbouring classes.
+
+Per-class precision (P), recall (R) and F1 (all pixels of `eval15`):
+
+| Method | Dark P | Dark R | Dark F1 | Medium P | Medium R | Medium F1 | Bright P | Bright R | Bright F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Input (no enhancement) | 0.380 | 1.000 | 0.550 | 0.000 | 0.000 | 0.000 | 1.000 | 0.000 | 0.001 |
+| Gamma (0.3) | 0.821 | 0.721 | 0.768 | 0.369 | 0.814 | 0.507 | 0.985 | 0.122 | 0.217 |
+| HE | 0.710 | 0.662 | 0.685 | 0.338 | 0.268 | 0.299 | 0.625 | 0.783 | 0.695 |
+| CLAHE (clip 30, 2x2) | 0.689 | 0.730 | 0.709 | 0.350 | 0.291 | 0.318 | 0.648 | 0.697 | 0.672 |
+| Zero-DCE | 0.962 | 0.215 | 0.352 | 0.226 | 0.152 | 0.182 | 0.454 | 0.976 | 0.620 |
+| SCI | 0.566 | 0.889 | 0.691 | 0.302 | 0.286 | 0.294 | 0.958 | 0.385 | 0.549 |
+| RetinexNet | 0.853 | 0.662 | 0.745 | 0.457 | 0.647 | 0.536 | 0.785 | 0.709 | 0.745 |
+| U-Net (L1), baseline | 0.814 | 0.777 | 0.795 | 0.474 | 0.632 | 0.542 | 0.844 | 0.652 | 0.736 |
+| 1: + adaptive gamma | 0.861 | 0.717 | 0.783 | 0.535 | 0.624 | 0.576 | 0.773 | 0.810 | 0.791 |
+| 2: + SSIM loss | 0.884 | 0.717 | 0.792 | 0.547 | 0.663 | 0.600 | 0.779 | 0.805 | 0.792 |
+| 3: learned gamma target | 0.869 | 0.736 | 0.797 | 0.515 | 0.659 | 0.578 | 0.824 | 0.772 | 0.797 |
+| 5: + crop 256 + EMA | 0.883 | 0.726 | 0.797 | 0.554 | 0.637 | 0.593 | 0.774 | 0.831 | 0.801 |
+| **6: + residual channel attention** | 0.889 | 0.727 | 0.800 | 0.546 | 0.589 | 0.567 | 0.782 | 0.891 | 0.833 |
+
+The medium class is the hardest for every method, because it borders both other classes.
+
+Confusion matrices (rows = GT class, each row sums to 100%; columns = class in the output):
+
+![Confusion matrices](classification/results/confusion_matrix_tum_modeller.png)
+
+Files in [`classification/results/`](classification/results/): `siniflandirma_metrikleri.csv` (summary table),
+`sinif_bazinda_ve_matrisler.csv` (per-class scores and raw pixel counts of every confusion matrix),
+`confusion_matrix_tum_modeller.png`.

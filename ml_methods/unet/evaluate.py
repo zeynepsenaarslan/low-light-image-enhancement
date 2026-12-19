@@ -67,15 +67,17 @@ def main():
     else:
         if not args.ckpt:
             raise SystemExit("--ckpt is required (or use --gamma_only)")
+        block = "double"  # checkpoints trained before --block existed
         cfg_path = os.path.join(os.path.dirname(args.ckpt), "config.json")
         if os.path.exists(cfg_path):
             with open(cfg_path) as f:
                 cfg = json.load(f)
             gamma_target = cfg.get("gamma_target")
+            block = cfg.get("block", "double")
             if cfg.get("gamma_rf"):
                 import joblib
                 rf = joblib.load(os.path.join(os.path.dirname(args.ckpt), "gamma_rf.joblib"))
-        model = UNet(base=args.base).to(device)
+        model = UNet(base=args.base, block=block).to(device)
         model.load_state_dict(torch.load(args.ckpt, map_location=device))
         model.eval()
     test_pairs = list_pairs(os.path.join(args.data_root, args.split))

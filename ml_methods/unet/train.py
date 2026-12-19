@@ -7,6 +7,9 @@ Example:
     python train.py --data_root data/LOL --epochs 3000 --gamma_rf --loss l1_ssim --out runs/unet_gamma_rf_ssim
     python train.py --data_root data/LOL --epochs 3000 --gamma --loss l1_ssim --ema --out runs/unet_gamma_ssim_ema
 
+--block rca: residual channel attention blocks instead of the plain two-convolution blocks
+(saved in config.json, evaluate.py picks it up automatically).
+
 --ema: an exponential moving average (EMA) of the weights is kept next to the trained model:
     ema = d * ema + (1 - d) * weights      after every optimizer step (d = --ema_decay)
 The EMA does not change training at all, so one run yields two models from the SAME training:
@@ -84,6 +87,8 @@ def main():
     ap.add_argument("--crop", type=int, default=128)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--base", type=int, default=32, help="U-Net base channels")
+    ap.add_argument("--block", choices=["double", "rca"], default="double",
+                    help="double = plain conv block, rca = residual channel attention block")
     ap.add_argument("--val_count", type=int, default=35, help="images held out from our485")
     ap.add_argument("--val_every", type=int, default=50)
     ap.add_argument("--workers", type=int, default=2)
@@ -159,8 +164,8 @@ def main():
                           pin_memory=device == "cuda", persistent_workers=args.workers > 0)
     val_dl = DataLoader(val_ds, batch_size=1, shuffle=False)
 
-    model = UNet(base=args.base).to(device)
-    print(f"params: {count_params(model) / 1e6:.2f}M")
+    model = UNet(base=args.base, block=args.block).to(device)
+    print(f"block: {args.block}  params: {count_params(model) / 1e6:.2f}M")
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=1e-6)
     criterion = TrainLoss(args.loss, args.ssim_weight)

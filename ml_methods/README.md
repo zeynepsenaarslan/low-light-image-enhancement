@@ -116,6 +116,23 @@ Checkpoints of the experiment 5 training (eval15):
 - The learned target gave +0.41 dB for gamma alone (cross-validation on `our485`) but -0.51 dB with the U-Net on `eval15`.
   Its predictions stay close to the mean (0.04 away from the fixed target on average), so they add little information.
 
+## Visual comparison (eval15)
+
+Input | Zero-DCE | SCI | RetinexNet | U-Net (L1) | final model (experiment 6) | ground truth.
+Numbers under each output: PSNR / SSIM of that image.
+
+![22.png](results/visual_comparison/22.png)
+
+![778.png](results/visual_comparison/778.png)
+
+- Zero-DCE over-brightens and amplifies noise into coloured speckles; the image looks washed out.
+- SCI stays too dark and has a green tint.
+- RetinexNet restores bright colours but leaves strong noise and blotchy textures.
+- U-Net (L1) is clean but dull and greyish.
+- The final model is closest to the ground truth in brightness and colour (22.png: 29.05 dB, 778.png: 23.63 dB).
+
+Made with the comparison cell that saves every `eval15` image to `ML_Proje/gorsel_karsilastirma/tek_tek/` on Drive.
+
 ## Classification metrics (`classification/`)
 
 Enhancement is a regression task, so every pixel is turned into a brightness class (dark / medium / bright,
